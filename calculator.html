@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Calculator</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    background: linear-gradient(135deg, #1a0533 0%, #2d1b6b 40%, #0f2e5a 100%);
+    overflow: hidden;
+  }
+
+  /* Animated background orbs */
+  body::before, body::after {
+    content: '';
+    position: fixed;
+    border-radius: 50%;
+    filter: blur(80px);
+    opacity: 0.35;
+    animation: drift 8s ease-in-out infinite alternate;
+    pointer-events: none;
+  }
+  body::before {
+    width: 500px; height: 500px;
+    background: radial-gradient(circle, #7c3aed, transparent);
+    top: -100px; left: -100px;
+  }
+  body::after {
+    width: 400px; height: 400px;
+    background: radial-gradient(circle, #1d4ed8, transparent);
+    bottom: -80px; right: -80px;
+    animation-delay: -4s;
+  }
+
+  @keyframes drift {
+    from { transform: translate(0, 0) scale(1); }
+    to   { transform: translate(40px, 30px) scale(1.1); }
+  }
+
+  .calc {
+    background: rgba(255, 255, 255, 0.07);
+    backdrop-filter: blur(24px);
+    -webkit-backdrop-filter: blur(24px);
+    border: 1px solid rgba(255,255,255,0.15);
+    border-radius: 28px;
+    padding: 1.75rem;
+    width: 320px;
+    box-shadow: 0 8px 48px rgba(0,0,0,0.4), inset 0 1px 0 rgba(255,255,255,0.15);
+    animation: slideUp 0.6s cubic-bezier(0.16, 1, 0.3, 1) both;
+    position: relative;
+    z-index: 1;
+  }
+
+  @keyframes slideUp {
+    from { opacity: 0; transform: translateY(40px) scale(0.95); }
+    to   { opacity: 1; transform: translateY(0) scale(1); }
+  }
+
+  .display {
+    background: rgba(0,0,0,0.25);
+    border-radius: 16px;
+    padding: 1.25rem 1.5rem;
+    margin-bottom: 1.5rem;
+    text-align: right;
+    min-height: 100px;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    gap: 6px;
+    border: 1px solid rgba(255,255,255,0.08);
+  }
+
+  .expr {
+    font-size: 13px;
+    color: rgba(255,255,255,0.45);
+    min-height: 18px;
+    word-break: break-all;
+  }
+
+  .val {
+    font-size: 36px;
+    font-weight: 300;
+    color: #ffffff;
+    word-break: break-all;
+    line-height: 1.1;
+    transition: transform 0.15s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.15s;
+  }
+
+  .val.pop { animation: pop 0.2s cubic-bezier(0.34, 1.56, 0.64, 1); }
+  @keyframes pop {
+    0%   { transform: scale(1); }
+    50%  { transform: scale(1.1); opacity: 0.7; }
+    100% { transform: scale(1); opacity: 1; }
+  }
+
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 12px;
+  }
+
+  .btn {
+    border: none;
+    border-radius: 14px;
+    font-size: 18px;
+    font-weight: 400;
+    cursor: pointer;
+    height: 60px;
+    transition: transform 0.1s cubic-bezier(0.34, 1.56, 0.64, 1), filter 0.1s;
+    font-family: inherit;
+    letter-spacing: -0.01em;
+  }
+
+  .btn:active { transform: scale(0.88) !important; filter: brightness(1.2); }
+
+  .btn.flash { animation: btnPop 0.2s cubic-bezier(0.34, 1.56, 0.64, 1); }
+  @keyframes btnPop {
+    0%   { transform: scale(0.88); }
+    60%  { transform: scale(1.08); }
+    100% { transform: scale(1); }
+  }
+
+  .btn.num {
+    background: rgba(255,255,255,0.1);
+    color: #ffffff;
+    border: 1px solid rgba(255,255,255,0.1);
+  }
+  .btn.num:hover { background: rgba(255,255,255,0.18); }
+
+  .btn.op {
+    background: rgba(124, 58, 237, 0.5);
+    color: #e9d5ff;
+    border: 1px solid rgba(167, 139, 250, 0.3);
+  }
+  .btn.op:hover { background: rgba(124, 58, 237, 0.7); }
+
+  .btn.fn {
+    background: rgba(255,255,255,0.15);
+    color: rgba(255,255,255,0.8);
+    border: 1px solid rgba(255,255,255,0.12);
+  }
+  .btn.fn:hover { background: rgba(255,255,255,0.22); }
+
+  .btn.eq {
+    background: linear-gradient(135deg, #7c3aed, #4f46e5);
+    color: #fff;
+    border: none;
+    box-shadow: 0 4px 16px rgba(124, 58, 237, 0.5);
+  }
+  .btn.eq:hover { filter: brightness(1.15); }
+
+  .btn.zero { grid-column: span 2; }
+</style>
+</head>
+<body>
+
+<div class="calc">
+  <div class="display">
+    <div class="expr" id="expr"></div>
+    <div class="val" id="val">0</div>
+  </div>
+  <div class="grid" id="grid"></div>
+</div>
+
+<script>
+const buttons = [
+  { label: 'AC',  type: 'fn',  action: 'clear'   },
+  { label: '+/−', type: 'fn',  action: 'negate'  },
+  { label: '%',   type: 'fn',  action: 'percent' },
+  { label: '÷',   type: 'op',  action: 'op', val: '/' },
+  { label: '7',   type: 'num', action: 'digit', val: '7' },
+  { label: '8',   type: 'num', action: 'digit', val: '8' },
+  { label: '9',   type: 'num', action: 'digit', val: '9' },
+  { label: '×',   type: 'op',  action: 'op', val: '*' },
+  { label: '4',   type: 'num', action: 'digit', val: '4' },
+  { label: '5',   type: 'num', action: 'digit', val: '5' },
+  { label: '6',   type: 'num', action: 'digit', val: '6' },
+  { label: '−',   type: 'op',  action: 'op', val: '-' },
+  { label: '1',   type: 'num', action: 'digit', val: '1' },
+  { label: '2',   type: 'num', action: 'digit', val: '2' },
+  { label: '3',   type: 'num', action: 'digit', val: '3' },
+  { label: '+',   type: 'op',  action: 'op', val: '+' },
+  { label: '0',   type: 'num zero', action: 'digit', val: '0' },
+  { label: '.',   type: 'num', action: 'dot'    },
+  { label: '=',   type: 'eq',  action: 'equals' },
+];
+
+// cur   = number currently on screen
+// prev  = first operand stored before operator
+// op    = pending operator symbol (+,-,*,/)
+// fresh = true means the display holds a "finished" result;
+//         the next digit should REPLACE it, not append to it
+let cur = '0', prev = '', op = '', fresh = false;
+
+const valEl  = document.getElementById('val');
+const exprEl = document.getElementById('expr');
+const grid   = document.getElementById('grid');
+
+const opSymbols = { '+': '+', '-': '−', '*': '×', '/': '÷' };
+
+function setDisplay(v) {
+  valEl.classList.remove('pop');
+  void valEl.offsetWidth;
+  valEl.classList.add('pop');
+  const s = String(v);
+  valEl.textContent = s.length > 13 ? parseFloat(v).toExponential(6) : s;
+}
+
+function compute() {
+  const a = parseFloat(prev), b = parseFloat(cur);
+  if (isNaN(a) || isNaN(b)) return;
+  let r;
+  if      (op === '+') r = a + b;
+  else if (op === '-') r = a - b;
+  else if (op === '*') r = a * b;
+  else if (op === '/') r = b === 0 ? 'Error' : a / b;
+  cur = r === 'Error' ? 'Error' : String(parseFloat(r.toFixed(10)));
+}
+
+function handle(btn) {
+  const { action, val } = btn;
+
+  if (action === 'clear') {
+    cur = '0'; prev = ''; op = ''; fresh = false;
+    exprEl.textContent = '';
+
+  } else if (action === 'negate') {
+    if (cur !== '0' && cur !== 'Error') cur = String(-parseFloat(cur));
+
+  } else if (action === 'percent') {
+    cur = String(parseFloat(cur) / 100);
+    fresh = false;
+
+  } else if (action === 'dot') {
+    // starting a new number after result? begin with "0."
+    if (fresh) { cur = '0'; fresh = false; }
+    if (!cur.includes('.')) cur += '.';
+
+  } else if (action === 'digit') {
+    if (fresh) {
+      // result is shown — start a brand-new number
+      cur = val;
+      fresh = false;
+    } else {
+      cur = cur === '0' ? val : cur + val;
+    }
+
+  } else if (action === 'op') {
+    // chain-compute if there's a pending op and user was mid-entry
+    if (op && !fresh) compute();
+    prev  = cur;
+    op    = val;
+    fresh = true;   // next digit starts the right-hand operand fresh
+    exprEl.textContent = cur + ' ' + opSymbols[val];
+
+  } else if (action === 'equals') {
+    if (!op) return;
+    exprEl.textContent = prev + ' ' + opSymbols[op] + ' ' + cur + ' =';
+    compute();
+    op    = '';
+    fresh = true;   // next digit starts a fresh number
+  }
+
+  setDisplay(cur);
+}
+
+buttons.forEach(btn => {
+  const el = document.createElement('button');
+  el.className = 'btn ' + btn.type;
+  el.textContent = btn.label;
+  el.addEventListener('click', () => {
+    el.classList.remove('flash');
+    void el.offsetWidth;
+    el.classList.add('flash');
+    handle(btn);
+  });
+  grid.appendChild(el);
+});
+
+/* Keyboard support */
+document.addEventListener('keydown', e => {
+  const map = {
+    '0':'0','1':'1','2':'2','3':'3','4':'4','5':'5','6':'6','7':'7','8':'8','9':'9',
+    '.': 'dot', ',': 'dot',
+    '+': '+', '-': '-', '*': '*', '/': '/',
+    'Enter': 'equals', '=': 'equals',
+    'Backspace': 'back', 'Escape': 'clear', '%': 'percent'
+  };
+  const k = map[e.key];
+  if (!k) return;
+  e.preventDefault();
+  if (k === 'back') { if (fresh) { cur = '0'; fresh = false; } else { cur = cur.length > 1 ? cur.slice(0, -1) : '0'; } setDisplay(cur); return; }
+  const found = buttons.find(b =>
+    (b.action === 'digit' && b.val === k) ||
+    (b.action === 'op'    && b.val === k) ||
+    b.action === k
+  );
+  if (found) handle(found);
+});
+</script>
+</body>
+</html>
